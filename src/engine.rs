@@ -287,4 +287,43 @@ mod tests {
         // Lives remain unpenalized by guarded inputs
         assert_eq!(engine.get_state().remain, 3);
     }
+
+    #[test]
+    fn test_process_guess_loss_condition() {
+        let mut engine = HangmanEngine::new(2);
+        engine.start_game("ox".to_string(), "A bovine animal.".to_string());
+
+        // Miss 1
+        let outcome = engine.process_guess("a");
+        assert!(matches!(outcome, GuessOutcome::LetterMiss { remaining_guesses: 1, .. }));
+
+        // Miss 2 (Terminal loss)
+        let outcome = engine.process_guess("b");
+        match outcome {
+            GuessOutcome::GameOver { win, word, definition } => {
+                assert!(!win);
+                assert_eq!(word, "ox");
+                assert_eq!(definition, Some("A bovine animal.".to_string()));
+            }
+            _ => panic!("Expected GameOver loss variant"),
+        }
+
+        let state = engine.get_state();
+        assert!(!state.running);
+        assert_eq!(state.definition, Some("A bovine animal.".to_string()));
+    }
+
+    #[test]
+    fn test_process_guess_ignored_when_not_running() {
+        let mut engine = HangmanEngine::new(1);
+        engine.start_game("a".to_string(), "def".to_string());
+
+        // Win the game
+        engine.process_guess("a");
+        assert!(!engine.get_state().running);
+
+        // Attempt guess after game over
+        let outcome = engine.process_guess("b");
+        assert!(matches!(outcome, GuessOutcome::Ignored));
+    }
 }
